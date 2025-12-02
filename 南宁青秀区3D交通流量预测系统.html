@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>南宁青秀区3D交通流量预测系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #1a73e8;
+            --secondary-color: #34a853;
+            --warning-color: #fbbc05;
+            --danger-color: #ea4335;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+            color: #333;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .login-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+        }
+        
+        .login-card {
+            width: 400px;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            background-color: white;
+        }
+        
+        .main-container {
+            display: none;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .navbar-brand {
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+        
+        .card {
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            border: none;
+        }
+        
+        .card-header {
+            background-color: white;
+            border-bottom: 1px solid #eaeaea;
+            font-weight: 600;
+        }
+        
+        .traffic-status {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-smooth {
+            background-color: var(--secondary-color);
+        }
+        
+        .status-slow {
+            background-color: var(--warning-color);
+        }
+        
+        .status-congested {
+            background-color: var(--danger-color);
+        }
+        
+        .map-container {
+            height: 400px;
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, #a7c0fd 0%, #c2e9fb 100%);
+        }
+        
+        #three-container {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .map-controls {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            z-index: 100;
+        }
+        
+        .map-legend {
+            position: absolute;
+            bottom: 15px;
+            left: 15px;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 10px;
+            border-radius: 5px;
+            display: flex;
+            gap: 15px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            font-size: 12px;
+        }
+        
+        .btn-primary {
+            background-color: var(--primary-color);
+            border: none;
+        }
+        
+        .btn-primary:hover {
+            background-color: #0d62c9;
+        }
+        
+        .data-table {
+            font-size: 14px;
+        }
+        
+        .prediction-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .prediction-up {
+            background-color: rgba(234, 67, 53, 0.1);
+            color: var(--danger-color);
+        }
+        
+        .prediction-down {
+            background-color: rgba(52, 168, 83, 0.1);
+            color: var(--secondary-color);
+        }
+        
+        .prediction-stable {
+            background-color: rgba(251, 188, 5, 0.1);
+            color: #f57c00;
+        }
+        
+        .last-updated {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .interactive-controls {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .filter-section {
+            margin-bottom: 15px;
+        }
+        
+        .time-slider-container {
+            padding: 10px 0;
+        }
+        
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .pagination-controls {
+            display: flex;
+            justify-content: center;
+            margin-top: 15px;
+        }
+        
+        .highlighted {
+            animation: highlight 2s ease;
+        }
+        
+        @keyframes highlight {
+            0% { background-color: rgba(255, 255, 0, 0.5); }
+            100% { background-color: transparent; }
+        }
+        
+        .tab-content {
+            overflow-y: auto;
+            height: calc(100vh - 150px);
+            padding-bottom: 20px;
+        }
+        
+        .history-chart-container {
+            height: 400px;
+            margin-bottom: 20px;
+        }
+        
+        .history-controls {
+            margin-bottom: 20px;
+        }
+        
+        .view-controls {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            z-index: 100;
+            display: flex;
+            gap: 10px;
+        }
+        
+        .building-info {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px;
+            border-radius: 5px;
+            max-width: 250px;
+            display: none;
+        }
+        
+        .time-of-day {
+            position: absolute;
+            top: 60px;
+            left: 15px;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        
+        .traffic-flow-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        .traffic-flow-line {
+            position: absolute;
+            height: 3px;
+            border-radius: 2px;
+            animation: flow 3s linear infinite;
+        }
+        
+        @keyframes flow {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        
+        .chart-controls {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 10px;
+        }
+        
+        .chart-controls button {
+            margin-left: 5px;
+            padding: 3px 8px;
+            font-size: 12px;
+        }
+        
+        /* 新增的道路选择器样式 */
+        .road-selector-container {
+            position: absolute;
+            top: 15px;
+            right: 100px;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 5px;
+            padding: 10px;
+            min-width: 200px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .road-selector-header {
+            font-weight: 600;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .road-selector-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .road-item {
+            padding: 5px 8px;
+            border-radius: 3px;
+            margin-bottom: 3px;
+            cursor: pointer;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .road-item:hover {
+            background-color: rgba(26, 115, 232, 0.1);
+        }
+        
+        .road-item.selected {
+            background-color: rgba(26, 115, 232, 0.2);
+            font-weight: 600;
+        }
+        
+        .road-status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .road-selector-toggle {
+            background: none;
+            border: none;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        
+        .selected-road-info {
+            background-color: rgba(26, 115, 232, 0.05);
+            border-left: 3px solid var(--primary-color);
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 3px;
+        }
+        
+        .road-details {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+        }
+        
+        .road-detail-item {
+            text-align: center;
+            flex: 1;
+        }
+        
+        .road-detail-value {
+            font-weight: 600;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 登录页面 -->
+    <div class="login-container" id="login-page">
+        <div class="login-card">
+            <div class="text-center mb-4">
+                <i class="fas fa-traffic-light fa-3x text-primary mb-3"></i>
+                <h2>南宁青秀区3D交通预测系统</h2>
+                <p class="text-muted">请输入您的凭据登录系统</p>
+            </div>
+            <form id="login-form">
+                <div class="mb-3">
+                    <label for="username" class="form-label">用户名</label>
+                    <input type="text" class="form-control" id="username" placeholder="请输入用户名" required>
+                </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label">密码</label>
+                    <input type="password" class="form-control" id="password" placeholder="请输入密码" required>
+                </div>
+                <div class="mb-3 form-check">
+                    <input type="checkbox" class="form-check-input" id="remember">
+                    <label class="form-check-label" for="remember">记住我</label>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">登录</button>
+            </form>
+            <div class="mt-3 text-center">
+                <p class="text-muted">演示账号: admin / 密码: 123456</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主应用页面 -->
+    <div class="main-container" id="main-app">
+        <!-- 导航栏 -->
+        <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
+            <div class="container">
+                <a class="navbar-brand" href="#">
+                    <i class="fas fa-traffic-light me-2"></i>
+                    青秀区3D交通流量预测系统
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarNav">
+                    <ul class="navbar-nav me-auto">
+                        <li class="nav-item">
+                            <a class="nav-link active" href="#" data-tab="realtime">实时数据</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="#" data-tab="history">历史数据</a>
+                        </li>
+                    </ul>
+                    <ul class="navbar-nav ms-auto">
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
+                                <i class="fas fa-user-circle me-1"></i> 管理员
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="#"><i class="fas fa-cog me-2"></i> 设置</a></li>
+                                <li><a class="dropdown-item" href="#"><i class="fas fa-question-circle me-2"></i> 帮助</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" href="#" id="logout-btn"><i class="fas fa-sign-out-alt me-2"></i> 退出登录</a></li>
+                            </ul>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container-fluid mt-3">
+            <!-- 实时数据页面 -->
+            <div class="tab-content" id="realtime-tab">
+                <!-- 页面标题和说明 -->
+                <div class="row mb-4">
+                    <div class="col-12">
+                        <h2 class="mb-2">南宁市青秀区实时3D交通流量</h2>
+                        <p class="text-muted">基于实时监测数据，展示当前交通状况和未来预测</p>
+                    </div>
+                </div>
+
+                <!-- 交互控制区域 -->
+                <div class="row">
+                    <div class="col-12">
+                        <div class="interactive-controls">
+                            <div class="row">
+                                <div class="col-md-3 filter-section">
+                                    <label for="time-range" class="form-label">时间范围</label>
+                                    <select class="form-select" id="time-range">
+                                        <option value="realtime">实时数据</option>
+                                        <option value="morning">早高峰 (7:00-9:00)</option>
+                                        <option value="noon">午间 (11:00-13:00)</option>
+                                        <option value="evening">晚高峰 (17:00-19:00)</option>
+                                        <option value="night">夜间 (20:00-22:00)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 filter-section">
+                                    <label for="road-filter" class="form-label">道路筛选</label>
+                                    <select class="form-select" id="road-filter">
+                                        <option value="all">所有道路</option>
+                                        <option value="highway">主干道</option>
+                                        <option value="secondary">次干道</option>
+                                        <option value="local">支路</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 filter-section">
+                                    <label for="status-filter" class="form-label">状态筛选</label>
+                                    <select class="form-select" id="status-filter">
+                                        <option value="all">所有状态</option>
+                                        <option value="smooth">畅通</option>
+                                        <option value="slow">缓行</option>
+                                        <option value="congested">拥堵</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 filter-section">
+                                    <label for="view-mode" class="form-label">视图模式</label>
+                                    <select class="form-select" id="view-mode">
+                                        <option value="day">白天模式</option>
+                                        <option value="night">夜间模式</option>
+                                        <option value="traffic">交通流量模式</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-12 time-slider-container">
+                                    <label for="time-slider" class="form-label">时间轴: <span id="time-slider-value">当前</span></label>
+                                    <input type="range" class="form-range" id="time-slider" min="0" max="24" value="12">
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-12">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="auto-refresh" checked>
+                                        <label class="form-check-label" for="auto-refresh">自动刷新数据</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 交通概览卡片 -->
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <h5 class="card-title">畅通路段</h5>
+                                <h2 class="text-success" id="smooth-count">12</h2>
+                                <p class="text-muted">较昨日 <span class="text-success" id="smooth-change">+2</span></p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <h5 class="card-title">缓行路段</h5>
+                                <h2 class="text-warning" id="slow-count">8</h2>
+                                <p class="text-muted">较昨日 <span class="text-danger" id="slow-change">-1</span></p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <h5 class="card-title">拥堵路段</h5>
+                                <h2 class="text-danger" id="congested-count">5</h2>
+                                <p class="text-muted">较昨日 <span class="text-danger" id="congested-change">+2</span></p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <h5 class="card-title">平均时速</h5>
+                                <h2 class="text-primary" id="avg-speed">38.5</h2>
+                                <p class="text-muted">公里/小时</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3D地图和预测图表 -->
+                <div class="row mt-4">
+                    <div class="col-lg-8">
+                        <div class="card">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <span>青秀区3D交通实时地图</span>
+                                <span class="last-updated">最后更新: <span id="update-time">刚刚</span></span>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="map-container">
+                                    <div id="three-container"></div>
+                                    <div class="traffic-flow-layer" id="traffic-flow-layer"></div>
+                                    
+                                    <!-- 新增的道路选择器 -->
+                                    <div class="road-selector-container" id="road-selector">
+                                        <div class="road-selector-header">
+                                            <span>道路选择</span>
+                                            <button class="road-selector-toggle" id="road-selector-toggle">
+                                                <i class="fas fa-chevron-down"></i>
+                                            </button>
+                                        </div>
+                                        <div class="road-selector-list" id="road-list">
+                                            <!-- 道路列表将通过JavaScript动态生成 -->
+                                        </div>
+                                        <div class="selected-road-info" id="selected-road-info" style="display: none;">
+                                            <h6 id="selected-road-name">道路名称</h6>
+                                            <div class="road-details">
+                                                <div class="road-detail-item">
+                                                    <div class="road-detail-value" id="selected-road-speed">40 km/h</div>
+                                                    <div>平均速度</div>
+                                                </div>
+                                                <div class="road-detail-item">
+                                                    <div class="road-detail-value" id="selected-road-congestion">2.5</div>
+                                                    <div>拥堵指数</div>
+                                                </div>
+                                                <div class="road-detail-item">
+                                                    <div class="road-detail-value" id="selected-road-status">畅通</div>
+                                                    <div>当前状态</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="view-controls">
+                                        <button class="btn btn-sm btn-light" id="reset-view">
+                                            <i class="fas fa-crosshairs"></i> 重置视角
+                                        </button>
+                                        <button class="btn btn-sm btn-light" id="toggle-traffic">
+                                            <i class="fas fa-car"></i> 显示交通流
+                                        </button>
+                                    </div>
+                                    <div class="map-controls">
+                                        <button class="btn btn-sm btn-light" id="zoom-in">
+                                            <i class="fas fa-search-plus"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-light" id="zoom-out">
+                                            <i class="fas fa-search-minus"></i>
+                                        </button>
+                                    </div>
+                                    <div class="map-legend">
+                                        <div class="legend-item">
+                                            <div class="status-indicator status-smooth me-1"></div>
+                                            <span>畅通</span>
+                                        </div>
+                                        <div class="legend-item">
+                                            <div class="status-indicator status-slow me-1"></div>
+                                            <span>缓行</span>
+                                        </div>
+                                        <div class="legend-item">
+                                            <div class="status-indicator status-congested me-1"></div>
+                                            <span>拥堵</span>
+                                        </div>
+                                    </div>
+                                    <div class="time-of-day" id="time-display">12:00 中午</div>
+                                    <div class="building-info" id="building-info">
+                                        <h6 id="building-name">建筑名称</h6>
+                                        <p class="mb-1" id="building-type">类型: 商业</p>
+                                        <p class="mb-1" id="building-height">高度: 120米</p>
+                                        <p class="mb-0" id="building-address">地址: 民族大道</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <div class="card">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <span>未来2小时交通预测</span>
+                                <div class="chart-controls">
+                                    <button class="btn btn-sm btn-outline-secondary" id="reset-zoom">
+                                        <i class="fas fa-expand-arrows-alt"></i> 重置缩放
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <canvas id="prediction-chart" height="300"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 交通数据表格 -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <span>主要道路交通状况</span>
+                                <div>
+                                    <button class="btn btn-sm btn-outline-secondary me-2" id="refresh-btn">
+                                        <i class="fas fa-sync-alt me-1"></i> 刷新
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-primary" id="reset-road-selection">
+                                        <i class="fas fa-undo me-1"></i> 重置选择
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-hover data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>道路名称</th>
+                                                <th>道路等级</th>
+                                                <th>当前状态</th>
+                                                <th>平均车速</th>
+                                                <th>拥堵指数</th>
+                                                <th>1小时后预测</th>
+                                                <th>2小时后预测</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="traffic-data">
+                                            <!-- 数据将通过JavaScript动态生成 -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="pagination-controls">
+                                    <nav>
+                                        <ul class="pagination pagination-sm" id="pagination">
+                                            <!-- 分页控件将通过JavaScript动态生成 -->
+                                        </ul>
+                                    </nav>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 历史数据页面 -->
+            <div class="tab-content" id="history-tab" style="display: none;">
+                <div class="row mb-4">
+                    <div class="col-12">
+                        <h2 class="mb-2">南宁市青秀区历史交通数据分析</h2>
+                        <p class="text-muted">基于历史数据，分析交通流量趋势和模式</p>
+                    </div>
+                </div>
+
+                <!-- 历史数据控制区域 -->
+                <div class="row">
+                    <div class="col-12">
+                        <div class="interactive-controls history-controls">
+                            <div class="row">
+                                <div class="col-md-4 filter-section">
+                                    <label for="history-period" class="form-label">时间周期</label>
+                                    <select class="form-select" id="history-period">
+                                        <option value="24h">过去24小时</option>
+                                        <option value="7d">过去7天</option>
+                                        <option value="30d">过去30天</option>
+                                        <option value="3m">过去3个月</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 filter-section">
+                                    <label for="history-road" class="form-label">道路选择</label>
+                                    <select class="form-select" id="history-road">
+                                        <option value="all">所有道路</option>
+                                        <option value="highway">主干道</option>
+                                        <option value="secondary">次干道</option>
+                                        <option value="local">支路</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 filter-section">
+                                    <label for="history-metric" class="form-label">指标选择</label>
+                                    <select class="form-select" id="history-metric">
+                                        <option value="congestion">拥堵指数</option>
+                                        <option value="speed">平均车速</option>
+                                        <option value="volume">交通流量</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-12">
+                                    <button class="btn btn-primary" id="apply-history-filters">
+                                        <i class="fas fa-chart-line me-1"></i> 应用筛选
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 历史数据图表 -->
+                <div class="row">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header">
+                                历史交通趋势分析
+                            </div>
+                            <div class="card-body">
+                                <div class="history-chart-container">
+                                    <canvas id="history-chart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 历史数据统计 -->
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                交通状况统计
+                            </div>
+                            <div class="card-body">
+                                <canvas id="history-stats-chart" height="250"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                高峰时段分析
+                            </div>
+                            <div class="card-body">
+                                <canvas id="peak-hours-chart" height="250"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 工具提示 -->
+    <div class="tooltip" id="map-tooltip"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 登录功能
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            // 简单验证
+            if (username === 'admin' && password === '123456') {
+                document.getElementById('login-page').style.display = 'none';
+                document.getElementById('main-app').style.display = 'block';
+                init3DScene(); // 初始化3D场景
+                initCharts(); // 初始化图表
+                updatePageData(); // 更新页面数据
+            } else {
+                alert('用户名或密码错误！请使用演示账号: admin / 密码: 123456');
+            }
+        });
+
+        // 退出登录
+        document.getElementById('logout-btn').addEventListener('click', function() {
+            document.getElementById('login-page').style.display = 'flex';
+            document.getElementById('main-app').style.display = 'none';
+        });
+
+        // 标签页切换
+        document.querySelectorAll('.nav-link[data-tab]').forEach(tab => {
+            tab.addEventListener('click', function() {
+                // 更新导航激活状态
+                document.querySelectorAll('.nav-link').forEach(link => {
+                    link.classList.remove('active');
+                });
+                this.classList.add('active');
+                
+                // 显示对应的标签内容
+                const tabId = this.getAttribute('data-tab');
+                document.querySelectorAll('.tab-content').forEach(content => {
+                    content.style.display = 'none';
+                });
+                document.getElementById(`${tabId}-tab`).style.display = 'block';
+                
+                // 如果是历史数据标签，初始化历史图表
+                if (tabId === 'history') {
+                    initHistoryCharts();
+                }
+            });
+        });
+
+        // 模拟数据
+        const allData = [
+            { name: "民族大道", roadType: 0, status: 0, speed: 45.2, congestionIndex: 1.2, prediction1: 0, prediction2: 1 },
+            { name: "青秀路", roadType: 0, status: 1, speed: 25.6, congestionIndex: 2.3, prediction1: 1, prediction2: 0 },
+            { name: "凤岭北路", roadType: 1, status: 2, speed: 8.7, congestionIndex: 4.5, prediction1: 2, prediction2: 1 },
+            { name: "会展路", roadType: 1, status: 0, speed: 42.1, congestionIndex: 1.5, prediction1: 0, prediction2: 0 },
+            { name: "竹溪大道", roadType: 0, status: 1, speed: 28.3, congestionIndex: 2.1, prediction1: 1, prediction2: 1 },
+            { name: "青山路", roadType: 1, status: 0, speed: 38.9, congestionIndex: 1.8, prediction1: 0, prediction2: 1 },
+            { name: "佛子岭路", roadType: 2, status: 2, speed: 6.5, congestionIndex: 5.2, prediction1: 2, prediction2: 2 },
+            { name: "枫林路", roadType: 2, status: 1, speed: 22.7, congestionIndex: 2.8, prediction1: 1, prediction2: 0 },
+            { name: "云景路", roadType: 2, status: 0, speed: 40.5, congestionIndex: 1.3, prediction1: 0, prediction2: 0 },
+            { name: "长湖路", roadType: 1, status: 1, speed: 26.8, congestionIndex: 2.4, prediction1: 1, prediction2: 1 }
+        ];
+
+        const roadTypeNames = ['主干道', '次干道', '支路'];
+
+        // Three.js 3D场景初始化
+        let scene, camera, renderer, controls;
+        let buildings = [];
+        let roads = [];
+        let trafficFlowLines = [];
+        let selectedRoad = null; // 当前选中的道路
+        let predictionChart, historyChart, historyStatsChart, peakHoursChart;
+        
+        function init3DScene() {
+            // 创建场景
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xa0d2ff);
+            
+            // 创建相机
+            const container = document.getElementById('three-container');
+            camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(50, 40, 50);
+            
+            // 创建渲染器
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+            
+            // 添加轨道控制器
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            
+            // 添加环境光
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            // 添加方向光
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(50, 100, 50);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            scene.add(directionalLight);
+            
+            // 创建地面 - 改为白色
+            const groundGeometry = new THREE.PlaneGeometry(200, 200);
+            const groundMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff });
+            const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            
+            // 添加网格辅助
+            const gridHelper = new THREE.GridHelper(200, 20, 0x000000, 0x000000);
+            gridHelper.material.opacity = 0.2;
+            gridHelper.material.transparent = true;
+            scene.add(gridHelper);
+            
+            // 生成建筑和道路
+            generateBuildings();
+            generateRoads();
+            
+            // 初始化道路选择器
+            initRoadSelector();
+            
+            // 窗口大小调整
+            window.addEventListener('resize', onWindowResize);
+            
+            // 渲染循环
+            animate();
+            
+            // 添加地图控制事件
+            document.getElementById('reset-view').addEventListener('click', function() {
+                camera.position.set(50, 40, 50);
+                controls.reset();
+            });
+            
+            document.getElementById('zoom-in').addEventListener('click', function() {
+                camera.position.y -= 5;
+                camera.position.x -= 3;
+                camera.position.z -= 3;
+            });
+            
+            document.getElementById('zoom-out').addEventListener('click', function() {
+                camera.position.y += 5;
+                camera.position.x += 3;
+                camera.position.z += 3;
+            });
+            
+            document.getElementById('toggle-traffic').addEventListener('click', function() {
+                const showTraffic = this.classList.toggle('btn-primary');
+                if (showTraffic) {
+                    this.classList.remove('btn-light');
+                    this.classList.add('btn-primary');
+                    generateTrafficFlow(); // 生成交通流
+                } else {
+                    this.classList.remove('btn-primary');
+                    this.classList.add('btn-light');
+                    clearTrafficFlow(); // 清除交通流
+                }
+            });
+            
+            // 视图模式切换
+            document.getElementById('view-mode').addEventListener('change', function() {
+                const mode = this.value;
+                if (mode === 'night') {
+                    scene.background = new THREE.Color(0x0a1a2a);
+                    ambientLight.intensity = 0.3;
+                    directionalLight.intensity = 0.5;
+                    // 点亮建筑窗户
+                    buildings.forEach(building => {
+                        if (building.userData.windows) {
+                            building.userData.windows.forEach(window => {
+                                window.material.emissive = new THREE.Color(0xffff00);
+                                window.material.emissiveIntensity = 0.5;
+                            });
+                        }
+                    });
+                } else if (mode === 'traffic') {
+                    scene.background = new THREE.Color(0x1a1a2a);
+                    ambientLight.intensity = 0.5;
+                    directionalLight.intensity = 0.7;
+                } else {
+                    scene.background = new THREE.Color(0xa0d2ff);
+                    ambientLight.intensity = 0.6;
+                    directionalLight.intensity = 0.8;
+                    // 关闭建筑窗户发光
+                    buildings.forEach(building => {
+                        if (building.userData.windows) {
+                            building.userData.windows.forEach(window => {
+                                window.material.emissive = new THREE.Color(0x000000);
+                                window.material.emissiveIntensity = 0;
+                            });
+                        }
+                    });
+                }
+            });
+            
+            // 重置道路选择
+            document.getElementById('reset-road-selection').addEventListener('click', function() {
+                resetRoadSelection();
+            });
+            
+            // 道路选择器展开/收起
+            document.getElementById('road-selector-toggle').addEventListener('click', function() {
+                const roadList = document.getElementById('road-list');
+                const isCollapsed = roadList.style.display === 'none';
+                roadList.style.display = isCollapsed ? 'block' : 'none';
+                this.innerHTML = isCollapsed ? '<i class="fas fa-chevron-up"></i>' : '<i class="fas fa-chevron-down"></i>';
+            });
+        }
+        
+        function onWindowResize() {
+            const container = document.getElementById('three-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        
+        // 初始化道路选择器
+        function initRoadSelector() {
+            const roadList = document.getElementById('road-list');
+            roadList.innerHTML = '';
+            
+            // 获取所有道路名称（去重）
+            const roadNames = [...new Set(roads.map(road => road.userData.name))];
+            
+            roadNames.forEach(name => {
+                const roadItem = document.createElement('div');
+                roadItem.className = 'road-item';
+                roadItem.dataset.roadName = name;
+                
+                // 获取道路状态
+                const road = roads.find(r => r.userData.name === name);
+                const status = road.userData.status;
+                
+                let statusText, statusClass;
+                if (status === 0) {
+                    statusText = '畅通';
+                    statusClass = 'status-smooth';
+                } else if (status === 1) {
+                    statusText = '缓行';
+                    statusClass = 'status-slow';
+                } else {
+                    statusText = '拥堵';
+                    statusClass = 'status-congested';
+                }
+                
+                roadItem.innerHTML = `
+                    <div>
+                        <div class="road-status-indicator ${statusClass}"></div>
+                        ${name}
+                    </div>
+                    <span>${statusText}</span>
+                `;
+                
+                roadItem.addEventListener('click', function() {
+                    selectRoad(name);
+                });
+                
+                roadList.appendChild(roadItem);
+            });
+        }
+        
+        // 选择道路
+        function selectRoad(roadName) {
+            // 重置之前选中的道路
+            if (selectedRoad) {
+                resetRoadHighlight();
+            }
+            
+            // 设置当前选中的道路
+            selectedRoad = roadName;
+            
+            // 高亮选中的道路
+            highlightRoad(roadName);
+            
+            // 更新道路选择器中的选中状态
+            updateRoadSelectorSelection(roadName);
+            
+            // 更新选中道路的信息显示
+            updateSelectedRoadInfo(roadName);
+            
+            // 更新统计面板和表格数据
+            updateRoadSpecificData(roadName);
+        }
+        
+        // 高亮显示选中的道路
+        function highlightRoad(roadName) {
+            roads.forEach(road => {
+                if (road.userData.name === roadName) {
+                    // 改变道路颜色为高亮
+                    road.children.forEach(child => {
+                        if (child instanceof THREE.Mesh) {
+                            // 保存原始颜色
+                            if (!child.userData.originalColor) {
+                                child.userData.originalColor = child.material.color.clone();
+                            }
+                            
+                            // 设置高亮颜色
+                            child.material.color.set(0x1a73e8);
+                        }
+                    });
+                }
+            });
+        }
+        
+        // 重置道路高亮
+        function resetRoadHighlight() {
+            roads.forEach(road => {
+                road.children.forEach(child => {
+                    if (child instanceof THREE.Mesh && child.userData.originalColor) {
+                        // 恢复原始颜色
+                        child.material.color.copy(child.userData.originalColor);
+                    }
+                });
+            });
+        }
+        
+        // 更新道路选择器中的选中状态
+        function updateRoadSelectorSelection(roadName) {
+            const roadItems = document.querySelectorAll('.road-item');
+            roadItems.forEach(item => {
+                item.classList.remove('selected');
+                if (item.dataset.roadName === roadName) {
+                    item.classList.add('selected');
+                }
+            });
+        }
+        
+        // 更新选中道路的信息显示
+        function updateSelectedRoadInfo(roadName) {
+            const road = roads.find(r => r.userData.name === roadName);
+            if (!road) return;
+            
+            const status = road.userData.status;
+            let statusText, speed, congestion;
+            
+            if (status === 0) {
+                statusText = '畅通';
+                speed = (40 + Math.random() * 20).toFixed(1);
+                congestion = (1 + Math.random() * 1).toFixed(1);
+            } else if (status === 1) {
+                statusText = '缓行';
+                speed = (20 + Math.random() * 15).toFixed(1);
+                congestion = (2 + Math.random() * 1).toFixed(1);
+            } else {
+                statusText = '拥堵';
+                speed = (5 + Math.random() * 10).toFixed(1);
+                congestion = (4 + Math.random() * 2).toFixed(1);
+            }
+            
+            document.getElementById('selected-road-name').textContent = roadName;
+            document.getElementById('selected-road-speed').textContent = speed + ' km/h';
+            document.getElementById('selected-road-congestion').textContent = congestion;
+            document.getElementById('selected-road-status').textContent = statusText;
+            
+            // 显示选中道路信息区域
+            document.getElementById('selected-road-info').style.display = 'block';
+        }
+        
+        // 重置道路选择
+        function resetRoadSelection() {
+            if (selectedRoad) {
+                resetRoadHighlight();
+                selectedRoad = null;
+                
+                // 更新道路选择器中的选中状态
+                const roadItems = document.querySelectorAll('.road-item');
+                roadItems.forEach(item => {
+                    item.classList.remove('selected');
+                });
+                
+                // 隐藏选中道路信息区域
+                document.getElementById('selected-road-info').style.display = 'none';
+                
+                // 恢复显示所有数据
+                updatePageData();
+            }
+        }
+        
+        // 更新特定道路的数据显示
+        function updateRoadSpecificData(roadName) {
+            // 筛选出该道路的数据
+            const roadData = allData.filter(item => item.name.includes(roadName));
+            
+            // 更新统计卡片
+            updateStatistics(roadData);
+            
+            // 更新表格数据（不进行分页）
+            renderRoadSpecificTable(roadData);
+            
+            // 更新预测图表（显示该道路的预测）
+            updatePredictionChartForRoad(roadName);
+        }
+        
+        // 渲染特定道路的表格数据
+        function renderRoadSpecificTable(data) {
+            const tbody = document.getElementById('traffic-data');
+            tbody.innerHTML = '';
+            
+            data.forEach(road => {
+                const row = document.createElement('tr');
+                
+                // 状态文本和颜色
+                let statusText, statusClass;
+                if (road.status === 0) {
+                    statusText = '畅通';
+                    statusClass = 'status-smooth';
+                } else if (road.status === 1) {
+                    statusText = '缓行';
+                    statusClass = 'status-slow';
+                } else {
+                    statusText = '拥堵';
+                    statusClass = 'status-congested';
+                }
+                
+                // 预测变化
+                let pred1Class, pred1Text;
+                if (road.prediction1 < road.status) {
+                    pred1Class = 'prediction-down';
+                    pred1Text = '改善';
+                } else if (road.prediction1 > road.status) {
+                    pred1Class = 'prediction-up';
+                    pred1Text = '恶化';
+                } else {
+                    pred1Class = 'prediction-stable';
+                    pred1Text = '保持';
+                }
+                
+                let pred2Class, pred2Text;
+                if (road.prediction2 < road.prediction1) {
+                    pred2Class = 'prediction-down';
+                    pred2Text = '改善';
+                } else if (road.prediction2 > road.prediction1) {
+                    pred2Class = 'prediction-up';
+                    pred2Text = '恶化';
+                } else {
+                    pred2Class = 'prediction-stable';
+                    pred2Text = '保持';
+                }
+                
+                row.innerHTML = `
+                    <td>${road.name}</td>
+                    <td>${roadTypeNames[road.roadType]}</td>
+                    <td>
+                        <div class="traffic-status">
+                            <div class="status-indicator ${statusClass}"></div>
+                            <span>${statusText}</span>
+                        </div>
+                    </td>
+                    <td>${road.speed} km/h</td>
+                    <td>${road.congestionIndex}</td>
+                    <td><span class="prediction-badge ${pred1Class}">${pred1Text}</span></td>
+                    <td><span class="prediction-badge ${pred2Class}">${pred2Text}</span></td>
+                `;
+                
+                tbody.appendChild(row);
+            });
+            
+            // 隐藏分页控件
+            document.getElementById('pagination').style.display = 'none';
+        }
+        
+        // 更新特定道路的预测图表
+        function updatePredictionChartForRoad(roadName) {
+            // 生成该道路的预测数据
+            const labels = ['当前', '30分钟后', '1小时后', '1.5小时后', '2小时后'];
+            
+            // 根据道路状态生成预测数据
+            const road = roads.find(r => r.userData.name === roadName);
+            const status = road.userData.status;
+            
+            let smoothData, slowData, congestedData;
+            
+            if (status === 0) {
+                // 当前畅通，预测可能保持或轻微恶化
+                smoothData = [1, 0.9, 0.8, 0.85, 0.9];
+                slowData = [0, 0.1, 0.15, 0.1, 0.05];
+                congestedData = [0, 0, 0.05, 0.05, 0.05];
+            } else if (status === 1) {
+                // 当前缓行，预测可能改善或恶化
+                smoothData = [0, 0.1, 0.2, 0.15, 0.1];
+                slowData = [1, 0.8, 0.7, 0.75, 0.8];
+                congestedData = [0, 0.1, 0.1, 0.1, 0.1];
+            } else {
+                // 当前拥堵，预测可能改善或保持
+                smoothData = [0, 0.05, 0.1, 0.15, 0.2];
+                slowData = [0, 0.2, 0.3, 0.25, 0.2];
+                congestedData = [1, 0.75, 0.6, 0.6, 0.6];
+            }
+            
+            // 更新图表
+            predictionChart.data.datasets[0].data = smoothData;
+            predictionChart.data.datasets[1].data = slowData;
+            predictionChart.data.datasets[2].data = congestedData;
+            predictionChart.update();
+            
+            // 更新图表标题
+            predictionChart.options.plugins.title.text = `${roadName} - 未来2小时交通状况预测`;
+            predictionChart.update();
+        }
+        
+        function generateBuildings() {
+            // 增加建筑数量，覆盖更大面积
+            const buildingData = [
+                { name: "南宁国际会展中心", type: "文化", height: 30, width: 40, depth: 30, x: 0, z: 0, color: 0xcccccc },
+                { name: "青秀区政府大楼", type: "政府", height: 25, width: 20, depth: 20, x: -30, z: 20, color: 0xdddddd },
+                { name: "金湖广场", type: "商业", height: 35, width: 25, depth: 25, x: 25, z: -20, color: 0xaaaaaa },
+                { name: "地王大厦", type: "商业", height: 45, width: 15, depth: 15, x: -20, z: -25, color: 0xbbbbbb },
+                { name: "航洋国际", type: "商业", height: 30, width: 30, depth: 30, x: 35, z: 25, color: 0x999999 },
+                { name: "南宁博物馆", type: "文化", height: 20, width: 35, depth: 25, x: -40, z: -10, color: 0xdddddd },
+                { name: "青秀山公园管理处", type: "公共", height: 15, width: 20, depth: 15, x: 10, z: 35, color: 0x7ec850 },
+                { name: "南宁市图书馆", type: "文化", height: 25, width: 30, depth: 20, x: -35, z: 30, color: 0xcccccc },
+                { name: "青秀万达广场", type: "商业", height: 40, width: 35, depth: 35, x: 40, z: -35, color: 0xaaaaaa },
+                { name: "南宁体育中心", type: "体育", height: 20, width: 50, depth: 40, x: -50, z: -40, color: 0xdddddd },
+                { name: "广西科技馆", type: "文化", height: 25, width: 30, depth: 25, x: 50, z: 40, color: 0xbbbbbb },
+                { name: "南宁火车站", type: "交通", height: 15, width: 45, depth: 30, x: -45, z: 45, color: 0xcccccc },
+                { name: "广西医科大学", type: "教育", height: 20, width: 40, depth: 35, x: 45, z: -45, color: 0xdddddd },
+                { name: "南宁金融中心", type: "商业", height: 50, width: 20, depth: 20, x: -55, z: -50, color: 0xaaaaaa },
+                { name: "青秀湖公园", type: "公共", height: 10, width: 60, depth: 50, x: 55, z: 50, color: 0x7ec850 }
+            ];
+            
+            buildingData.forEach(data => {
+                // 创建建筑主体
+                const geometry = new THREE.BoxGeometry(data.width, data.height, data.depth);
+                const material = new THREE.MeshLambertMaterial({ color: data.color });
+                const building = new THREE.Mesh(geometry, material);
+                building.position.set(data.x, data.height / 2, data.z);
+                building.castShadow = true;
+                building.receiveShadow = true;
+                
+                // 存储建筑信息
+                building.userData = {
+                    name: data.name,
+                    type: data.type,
+                    height: data.height,
+                    address: `青秀区${data.name}`
+                };
+                
+                // 添加建筑窗户
+                const windows = [];
+                const windowGeometry = new THREE.PlaneGeometry(2, 3);
+                const windowMaterial = new THREE.MeshLambertMaterial({ color: 0x1a3c6e });
+                
+                for (let i = 0; i < 4; i++) {
+                    for (let j = 0; j < 3; j++) {
+                        const window = new THREE.Mesh(windowGeometry, windowMaterial.clone());
+                        const side = i % 2 === 0 ? 1 : -1;
+                        const axis = i < 2 ? 'x' : 'z';
+                        
+                        if (axis === 'x') {
+                            window.position.set(
+                                side * (data.width / 2 + 0.1),
+                                -data.height / 2 + 5 + j * 8,
+                                -data.depth / 2 + 5 + (i % 2) * (data.depth - 10)
+                            );
+                            window.rotation.y = side * Math.PI / 2;
+                        } else {
+                            window.position.set(
+                                -data.width / 2 + 5 + (i % 2) * (data.width - 10),
+                                -data.height / 2 + 5 + j * 8,
+                                side * (data.depth / 2 + 0.1)
+                            );
+                            window.rotation.y = (side === 1 ? 0 : Math.PI);
+                        }
+                        
+                        building.add(window);
+                        windows.push(window);
+                    }
+                }
+                
+                building.userData.windows = windows;
+                scene.add(building);
+                buildings.push(building);
+                
+                // 添加建筑标签
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.width = 256;
+                canvas.height = 64;
+                context.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.font = '24px Arial';
+                context.fillStyle = 'black';
+                context.textAlign = 'center';
+                context.fillText(data.name, canvas.width / 2, canvas.height / 2 + 8);
+                
+                const texture = new THREE.CanvasTexture(canvas);
+                const labelMaterial = new THREE.SpriteMaterial({ map: texture });
+                const label = new THREE.Sprite(labelMaterial);
+                label.position.set(data.x, data.height + 5, data.z);
+                label.scale.set(20, 5, 1);
+                scene.add(label);
+            });
+        }
+        
+        function generateRoads() {
+            // 道路数据
+            const roadData = [
+                { name: "民族大道", width: 8, points: [{x: -80, z: 0}, {x: 80, z: 0}], color: 0x333333 },
+                { name: "青秀路", width: 6, points: [{x: 0, z: -60}, {x: 0, z: 60}], color: 0x333333 },
+                { name: "凤岭北路", width: 6, points: [{x: -40, z: -30}, {x: 40, z: 30}], color: 0x333333 },
+                { name: "会展路", width: 5, points: [{x: -30, z: -20}, {x: 30, z: 20}], color: 0x444444 },
+                { name: "竹溪大道", width: 7, points: [{x: -60, z: -20}, {x: 60, z: 20}], color: 0x333333 },
+                { name: "青山路", width: 5, points: [{x: -20, z: -40}, {x: 20, z: 40}], color: 0x444444 },
+                { name: "佛子岭路", width: 4, points: [{x: -25, z: -25}, {x: 25, z: 25}], color: 0x555555 },
+                { name: "枫林路", width: 4, points: [{x: -35, z: -15}, {x: 35, z: 15}], color: 0x555555 },
+                { name: "云景路", width: 5, points: [{x: -15, z: -35}, {x: 15, z: 35}], color: 0x444444 },
+                { name: "长湖路", width: 6, points: [{x: -50, z: -10}, {x: 50, z: 10}], color: 0x333333 }
+            ];
+            
+            roadData.forEach((road, index) => {
+                const roadGroup = new THREE.Group();
+                roadGroup.userData = {
+                    name: road.name,
+                    status: allData[index] ? allData[index].status : Math.floor(Math.random() * 3) // 0: 畅通, 1: 缓行, 2: 拥堵
+                };
+                
+                // 根据状态设置道路颜色
+                let roadColor;
+                if (roadGroup.userData.status === 0) {
+                    roadColor = 0x34a853; // 绿色 - 畅通
+                } else if (roadGroup.userData.status === 1) {
+                    roadColor = 0xfbbc05; // 黄色 - 缓行
+                } else {
+                    roadColor = 0xea4335; // 红色 - 拥堵
+                }
+                
+                // 创建道路几何体
+                const points = road.points;
+                for (let i = 0; i < points.length - 1; i++) {
+                    const start = points[i];
+                    const end = points[i + 1];
+                    
+                    const length = Math.sqrt(Math.pow(end.x - start.x, 2) + Math.pow(end.z - start.z, 2));
+                    const angle = Math.atan2(end.z - start.z, end.x - start.x);
+                    
+                    const geometry = new THREE.BoxGeometry(length, 0.5, road.width);
+                    const material = new THREE.MeshLambertMaterial({ color: roadColor });
+                    const roadSegment = new THREE.Mesh(geometry, material);
+                    
+                    roadSegment.position.set(
+                        (start.x + end.x) / 2,
+                        0.25,
+                        (start.z + end.z) / 2
+                    );
+                    roadSegment.rotation.y = angle;
+                    
+                    roadGroup.add(roadSegment);
+                }
+                
+                scene.add(roadGroup);
+                roads.push(roadGroup);
+            });
+        }
+        
+        function generateTrafficFlow() {
+            clearTrafficFlow();
+            
+            roads.forEach(road => {
+                // 为每条道路生成交通流线
+                const points = road.userData.points || [{x: -80, z: 0}, {x: 80, z: 0}]; // 默认点
+                
+                for (let i = 0; i < points.length - 1; i++) {
+                    const start = points[i];
+                    const end = points[i + 1];
+                    
+                    const length = Math.sqrt(Math.pow(end.x - start.x, 2) + Math.pow(end.z - start.z, 2));
+                    const angle = Math.atan2(end.z - start.z, end.x - start.x) * 180 / Math.PI;
+                    
+                    // 创建交通流线
+                    const flowLine = document.createElement('div');
+                    flowLine.className = 'traffic-flow-line';
+                    
+                    // 根据道路状态设置颜色
+                    if (road.userData.status === 0) {
+                        flowLine.style.backgroundColor = '#34a853'; // 绿色
+                    } else if (road.userData.status === 1) {
+                        flowLine.style.backgroundColor = '#fbbc05'; // 黄色
+                    } else {
+                        flowLine.style.backgroundColor = '#ea4335'; // 红色
+                    }
+                    
+                    flowLine.style.width = `${length}px`;
+                    flowLine.style.left = `${start.x + 100}px`; // 调整坐标偏移
+                    flowLine.style.top = `${start.z + 100}px`;
+                    flowLine.style.transform = `rotate(${angle}deg)`;
+                    flowLine.style.animationDelay = `${Math.random() * 3}s`;
+                    
+                    document.getElementById('traffic-flow-layer').appendChild(flowLine);
+                    trafficFlowLines.push(flowLine);
+                }
+            });
+        }
+        
+        function clearTrafficFlow() {
+            trafficFlowLines.forEach(line => {
+                if (line.parentNode) {
+                    line.parentNode.removeChild(line);
+                }
+            });
+            trafficFlowLines = [];
+        }
+        
+        // 初始化图表
+        function initCharts() {
+            // 预测图表
+            const predictionCtx = document.getElementById('prediction-chart').getContext('2d');
+            predictionChart = new Chart(predictionCtx, {
+                type: 'line',
+                data: {
+                    labels: ['当前', '30分钟后', '1小时后', '1.5小时后', '2小时后'],
+                    datasets: [
+                        {
+                            label: '畅通',
+                            data: [0.6, 0.5, 0.4, 0.45, 0.5],
+                            borderColor: '#34a853',
+                            backgroundColor: 'rgba(52, 168, 83, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: '缓行',
+                            data: [0.3, 0.35, 0.4, 0.35, 0.3],
+                            borderColor: '#fbbc05',
+                            backgroundColor: 'rgba(251, 188, 5, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: '拥堵',
+                            data: [0.1, 0.15, 0.2, 0.2, 0.2],
+                            borderColor: '#ea4335',
+                            backgroundColor: 'rgba(234, 67, 53, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: '未来2小时交通状况预测',
+                            font: {
+                                size: 16
+                            }
+                        },
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 1,
+                            ticks: {
+                                callback: function(value) {
+                                    return (value * 100) + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // 重置缩放按钮
+            document.getElementById('reset-zoom').addEventListener('click', function() {
+                predictionChart.resetZoom();
+            });
+        }
+        
+        function initHistoryCharts() {
+            // 历史趋势图表
+            const historyCtx = document.getElementById('history-chart').getContext('2d');
+            historyChart = new Chart(historyCtx, {
+                type: 'line',
+                data: {
+                    labe
